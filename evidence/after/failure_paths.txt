@@ -1,0 +1,21 @@
+# Failure-path verification (temp directories; data/ untouched)
+
+[Case 1: Unknown type TRANSHIPMENT]
+exit code: 1
+stdout: <empty>
+stderr: Tally aborted: VESSEL_002_manifest.log line 61: unknown consignment type 'TRANSHIPMENT'. No totals reported.
+
+[Case 2: Invalid weight]
+exit code: 1
+stdout: <empty>
+stderr: Tally aborted: VESSEL_002_manifest.log line 1: invalid weight 'twenty_thousand'. No totals reported.
+
+[Case 3: Unreadable / missing manifest directory]
+exit code: 1
+stdout: <empty>
+stderr: Tally aborted: C:\Users\HamzahNurudeen\.gemini\antigravity-acp\brain\a922f70d-8cc7-4eae-a59c-82f9d552be5a\scratch\verify\does_not_exist. No totals reported.
+
+[Case 4: Worker I/O failure on a single manifest]
+exit code: 1
+stdout: <empty>
+stderr: Tally aborted: C:\Users\HamzahNurudeen\.gemini\antigravity-acp\brain\a922f70d-8cc7-4eae-a59c-82f9d552be5a\scratch\verify\case_unreadable_file\VESSEL_002_manifest.log. No totals reported.

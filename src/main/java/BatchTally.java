@@ -1,10 +1,13 @@
-import com.duatimber.tally.ManifestResult;
+import com.duatimber.io.ManifestException;
+import com.duatimber.tally.ManifestTally;
 import com.duatimber.tally.TallyResult;
 
 import java.io.*;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.*;
+import java.time.Duration;
 import java.util.*;
-import java.util.concurrent.*;
+import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicInteger;
 
 // Dua Timber Exporters: daily manifest tally.
@@ -16,6 +19,7 @@ public class BatchTally {
     static final int FILES = 150;
     static final int RECORDS_PER_FILE = 60;
     static final Path DATA = Paths.get("data");
+    static final Duration TALLY_TIMEOUT = Duration.ofMinutes(1);
 
     // Counts every log reader opened and closed. The stress mode reports them.
     static final AtomicInteger READERS_OPENED = new AtomicInteger();
@@ -27,77 +31,41 @@ public class BatchTally {
             case "generate" -> generate();
             case "stress" -> stress(args.length > 1 ? Integer.parseInt(args[1]) : 200,
                                     args.length > 2 ? Integer.parseInt(args[2]) : 16);
-            default -> new BatchTally().runOnce();
-        }
-    }
-
-    // Read one log file into thread-confined local structures and return an immutable result.
-    ManifestResult processFile(Path f) {
-        Map<String, Long> localTotals = new HashMap<>();
-        long localOverweight = 0;
-        List<String> localWarnings = new ArrayList<>();
-        try (BufferedReader r = openLog(f)) {
-            String line;
-            while ((line = r.readLine()) != null) {
-                String[] p = line.split(",");
-                String key = p[0];
-                String id = p[1];
-                String type = p[2];
-                long value = Long.parseLong(p[3]);
-                if (type.equals("DOMESTIC")) {
-                    localTotals.merge(key, value, Long::sum);
-                    if (value > 28000) {
-                        localOverweight++;
-                        localWarnings.add("Overweight: " + id + " on " + key + ", " + value + " kg (domestic limit 28000)");
-                    }
-                } else if (type.equals("EXPORT")) {
-                    localTotals.merge(key, value, Long::sum);
-                    if (value > 26000) {
-                        localOverweight++;
-                        localWarnings.add("Overweight: " + id + " on " + key + ", " + value + " kg (export limit 26000)");
-                    }
-                }
+            default -> {
+                Path dir = args.length > 1 ? Paths.get(args[1]) : DATA;
+                new BatchTally().runOnce(dir);
             }
-        } catch (IOException e) {
-            System.out.println("could not read " + f + ": " + e.getMessage());
         }
-        return new ManifestResult(localTotals, localOverweight, localWarnings);
     }
 
     TallyResult tally(int threads) throws Exception {
-        List<Path> files = listData();
-        ExecutorService pool = Executors.newFixedThreadPool(threads);
-        try {
-            List<Future<ManifestResult>> futures = new ArrayList<>(files.size());
-            for (Path f : files) {
-                futures.add(pool.submit(() -> processFile(f)));
-            }
-            pool.shutdown();
+        return tally(DATA, threads);
+    }
 
-            long deadlineNanos = System.nanoTime() + TimeUnit.MINUTES.toNanos(1);
-            List<ManifestResult> partials = new ArrayList<>(futures.size());
-            for (Future<ManifestResult> future : futures) {
-                long remaining = deadlineNanos - System.nanoTime();
-                if (remaining <= 0) {
-                    throw new TimeoutException("Manifest tally timed out after 1 minute");
-                }
-                partials.add(future.get(remaining, TimeUnit.NANOSECONDS));
-            }
-            return TallyResult.merge(partials);
-        } finally {
-            pool.shutdownNow();
+    TallyResult tally(Path dataDir, int threads)
+            throws IOException, ManifestException, TimeoutException, InterruptedException {
+        List<Path> files = listData(dataDir);
+        return new ManifestTally(BatchTally::openLog).tally(files, threads, TALLY_TIMEOUT);
+    }
+
+    void runOnce(Path dataDir) {
+        try {
+            TallyResult result = tally(dataDir, 8);
+            System.out.println(result.vesselTotals().size() + " vessels loaded, " + result.grandTotal() + " kg in total.");
+            System.out.println(result.overweightContainers() + " containers over their legal limit, for example:");
+            result.warnings().stream().limit(5).forEach(w -> System.out.println("  " + w));
+        } catch (ManifestException | IOException | TimeoutException e) {
+            System.err.println("Tally aborted: " + e.getMessage() + ". No totals reported.");
+            System.exit(1);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            System.err.println("Tally aborted: interrupted while processing manifests. No totals reported.");
+            System.exit(1);
         }
     }
 
-    void runOnce() throws Exception {
-        TallyResult result = tally(8);
-        System.out.println(result.vesselTotals().size() + " vessels loaded, " + result.grandTotal() + " kg in total.");
-        System.out.println(result.overweightContainers() + " containers over their legal limit, for example:");
-        result.warnings().stream().limit(5).forEach(w -> System.out.println("  " + w));
-    }
-
     static BufferedReader openLog(Path f) throws IOException {
-        Reader raw = new InputStreamReader(Files.newInputStream(f), java.nio.charset.StandardCharsets.UTF_8);
+        Reader raw = new InputStreamReader(Files.newInputStream(f), StandardCharsets.UTF_8);
         READERS_OPENED.incrementAndGet();
         return new BufferedReader(raw) {
             @Override public void close() throws IOException {
@@ -108,8 +76,12 @@ public class BatchTally {
     }
 
     static List<Path> listData() throws IOException {
+        return listData(DATA);
+    }
+
+    static List<Path> listData(Path dir) throws IOException {
         List<Path> out = new ArrayList<>();
-        try (DirectoryStream<Path> ds = Files.newDirectoryStream(DATA, "*.log")) {
+        try (DirectoryStream<Path> ds = Files.newDirectoryStream(dir, "*.log")) {
             for (Path p : ds) out.add(p);
         }
         out.sort(Comparator.naturalOrder());

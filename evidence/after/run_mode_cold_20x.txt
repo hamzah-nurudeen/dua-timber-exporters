@@ -1,0 +1,23 @@
+# 20 cold runs of the FIXED program: java -cp target/classes BatchTally run
+# expected: 150 vessels loaded, 191802923 kg in total. 251 containers over their legal limit
+run 1 | exit 0 | worker stack traces: 0 | 150 vessels loaded, 191802923 kg in total. | 251 containers over their legal limit, for example:
+run 2 | exit 0 | worker stack traces: 0 | 150 vessels loaded, 191802923 kg in total. | 251 containers over their legal limit, for example:
+run 3 | exit 0 | worker stack traces: 0 | 150 vessels loaded, 191802923 kg in total. | 251 containers over their legal limit, for example:
+run 4 | exit 0 | worker stack traces: 0 | 150 vessels loaded, 191802923 kg in total. | 251 containers over their legal limit, for example:
+run 5 | exit 0 | worker stack traces: 0 | 150 vessels loaded, 191802923 kg in total. | 251 containers over their legal limit, for example:
+run 6 | exit 0 | worker stack traces: 0 | 150 vessels loaded, 191802923 kg in total. | 251 containers over their legal limit, for example:
+run 7 | exit 0 | worker stack traces: 0 | 150 vessels loaded, 191802923 kg in total. | 251 containers over their legal limit, for example:
+run 8 | exit 0 | worker stack traces: 0 | 150 vessels loaded, 191802923 kg in total. | 251 containers over their legal limit, for example:
+run 9 | exit 0 | worker stack traces: 0 | 150 vessels loaded, 191802923 kg in total. | 251 containers over their legal limit, for example:
+run 10 | exit 0 | worker stack traces: 0 | 150 vessels loaded, 191802923 kg in total. | 251 containers over their legal limit, for example:
+run 11 | exit 0 | worker stack traces: 0 | 150 vessels loaded, 191802923 kg in total. | 251 containers over their legal limit, for example:
+run 12 | exit 0 | worker stack traces: 0 | 150 vessels loaded, 191802923 kg in total. | 251 containers over their legal limit, for example:
+run 13 | exit 0 | worker stack traces: 0 | 150 vessels loaded, 191802923 kg in total. | 251 containers over their legal limit, for example:
+run 14 | exit 0 | worker stack traces: 0 | 150 vessels loaded, 191802923 kg in total. | 251 containers over their legal limit, for example:
+run 15 | exit 0 | worker stack traces: 0 | 150 vessels loaded, 191802923 kg in total. | 251 containers over their legal limit, for example:
+run 16 | exit 0 | worker stack traces: 0 | 150 vessels loaded, 191802923 kg in total. | 251 containers over their legal limit, for example:
+run 17 | exit 0 | worker stack traces: 0 | 150 vessels loaded, 191802923 kg in total. | 251 containers over their legal limit, for example:
+run 18 | exit 0 | worker stack traces: 0 | 150 vessels loaded, 191802923 kg in total. | 251 containers over their legal limit, for example:
+run 19 | exit 0 | worker stack traces: 0 | 150 vessels loaded, 191802923 kg in total. | 251 containers over their legal limit, for example:
+run 20 | exit 0 | worker stack traces: 0 | 150 vessels loaded, 191802923 kg in total. | 251 containers over their legal limit, for example:
+# All 20 cold runs byte-for-byte identical: True

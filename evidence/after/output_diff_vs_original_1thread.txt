@@ -1,0 +1,20 @@
+# Byte-for-byte comparison: original (1ce25e2, 1 thread) vs fixed (8 threads)
+Exact match: True
+
+--- Original (1 thread) ---
+150 vessels loaded, 191802923 kg in total.
+251 containers over their legal limit, for example:
+  Overweight: DUA001-23 on VESSEL_001, 26334 kg (export limit 26000)
+  Overweight: DUA001-27 on VESSEL_001, 26156 kg (export limit 26000)
+  Overweight: DUA002-21 on VESSEL_002, 26596 kg (export limit 26000)
+  Overweight: DUA002-47 on VESSEL_002, 26148 kg (export limit 26000)
+  Overweight: DUA003-48 on VESSEL_003, 26496 kg (export limit 26000)
+
+--- Fixed (8 threads) ---
+150 vessels loaded, 191802923 kg in total.
+251 containers over their legal limit, for example:
+  Overweight: DUA001-23 on VESSEL_001, 26334 kg (export limit 26000)
+  Overweight: DUA001-27 on VESSEL_001, 26156 kg (export limit 26000)
+  Overweight: DUA002-21 on VESSEL_002, 26596 kg (export limit 26000)
+  Overweight: DUA002-47 on VESSEL_002, 26148 kg (export limit 26000)
+  Overweight: DUA003-48 on VESSEL_003, 26496 kg (export limit 26000)
