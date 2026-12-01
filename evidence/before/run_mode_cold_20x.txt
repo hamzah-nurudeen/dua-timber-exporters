@@ -1,0 +1,22 @@
+# 20 cold runs of the ORIGINAL program: java -cp target/classes BatchTally run
+# expected: 150 vessels loaded, 191802923 kg in total. 251 containers over their legal limit
+run 1 | exit 0 | worker stack traces: 13 (java.util.ConcurrentModificationException) | 151 vessels loaded, 174735955 kg in total. | 236 containers over their legal limit, for example:
+run 2 | exit 0 | worker stack traces: 14 (java.util.ConcurrentModificationException) | 150 vessels loaded, 180893651 kg in total. | 241 containers over their legal limit, for example:
+run 3 | exit 0 | worker stack traces: 18 (java.util.ConcurrentModificationException) | 151 vessels loaded, 176886607 kg in total. | 225 containers over their legal limit, for example:
+run 4 | exit 0 | worker stack traces: 12 (java.util.ConcurrentModificationException) | 152 vessels loaded, 182778227 kg in total. | 236 containers over their legal limit, for example:
+run 5 | exit 0 | worker stack traces: 8 (java.util.ConcurrentModificationException) | 150 vessels loaded, 186965263 kg in total. | 247 containers over their legal limit, for example:
+run 6 | exit 0 | worker stack traces: 15 (java.util.ConcurrentModificationException) | 149 vessels loaded, 180764640 kg in total. | 228 containers over their legal limit, for example:
+run 7 | exit 0 | worker stack traces: 10 (java.util.ConcurrentModificationException) | 148 vessels loaded, 184109830 kg in total. | 240 containers over their legal limit, for example:
+run 8 | exit 0 | worker stack traces: 13 (java.util.ConcurrentModificationException) | 151 vessels loaded, 182093207 kg in total. | 235 containers over their legal limit, for example:
+run 9 | exit 0 | worker stack traces: 17 (java.util.ConcurrentModificationException) | 152 vessels loaded, 177271662 kg in total. | 225 containers over their legal limit, for example:
+run 10 | exit 0 | worker stack traces: 14 (java.util.ConcurrentModificationException) | 149 vessels loaded, 178539765 kg in total. | 232 containers over their legal limit, for example:
+run 11 | exit 0 | worker stack traces: 6 (java.util.ConcurrentModificationException) | 150 vessels loaded, 185691719 kg in total. | 244 containers over their legal limit, for example:
+run 12 | exit 0 | worker stack traces: 14 (java.util.ConcurrentModificationException) | 150 vessels loaded, 182558156 kg in total. | 239 containers over their legal limit, for example:
+run 13 | exit 0 | worker stack traces: 8 (java.util.ConcurrentModificationException) | 152 vessels loaded, 185751429 kg in total. | 243 containers over their legal limit, for example:
+run 14 | exit 0 | worker stack traces: 16 (java.util.ConcurrentModificationException) | 150 vessels loaded, 180350715 kg in total. | 239 containers over their legal limit, for example:
+run 15 | exit 0 | worker stack traces: 8 (java.util.ConcurrentModificationException) | 153 vessels loaded, 186147868 kg in total. | 241 containers over their legal limit, for example:
+run 16 | exit 0 | worker stack traces: 13 (java.util.ConcurrentModificationException) | 152 vessels loaded, 138060626 kg in total. | 238 containers over their legal limit, for example:
+run 17 | exit 0 | worker stack traces: 9 (java.util.ConcurrentModificationException) | 152 vessels loaded, 181701456 kg in total. | 239 containers over their legal limit, for example:
+run 18 | exit 0 | worker stack traces: 16 (java.util.ConcurrentModificationException) | 153 vessels loaded, 176093637 kg in total. | 229 containers over their legal limit, for example:
+run 19 | exit 0 | worker stack traces: 14 (java.util.ConcurrentModificationException) | 151 vessels loaded, 180997504 kg in total. | 235 containers over their legal limit, for example:
+run 20 | exit 0 | worker stack traces: 12 (java.util.ConcurrentModificationException) | 151 vessels loaded, 180916077 kg in total. | 240 containers over their legal limit, for example:
