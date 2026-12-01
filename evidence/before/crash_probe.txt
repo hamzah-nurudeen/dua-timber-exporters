@@ -1,0 +1,12 @@
+runs=200 threads=4
+runs where totals map lost vessels: 163 (fewest vessels seen: 148 of 150)
+worker exception ConcurrentModificationException x47  at BatchTally.addWarning(BatchTally.java:69)
+worker exception NullPointerException x235  at BatchTally.addWarning(BatchTally.java:70)
+runs=200 threads=16
+runs where totals map lost vessels: 174 (fewest vessels seen: 149 of 150)
+worker exception ConcurrentModificationException x72  at BatchTally.addWarning(BatchTally.java:69)
+worker exception NullPointerException x298  at BatchTally.addWarning(BatchTally.java:70)
+runs=200 threads=32
+runs where totals map lost vessels: 181 (fewest vessels seen: 147 of 150)
+worker exception ConcurrentModificationException x190  at BatchTally.addWarning(BatchTally.java:69)
+worker exception NullPointerException x301  at BatchTally.addWarning(BatchTally.java:70)
