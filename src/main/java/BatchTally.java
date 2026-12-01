@@ -36,8 +36,7 @@ public class BatchTally {
 
     // Read one log file and add its records to the shared tallies.
     void processFile(Path f) {
-        try {
-            BufferedReader r = openLog(f);
+        try (BufferedReader r = openLog(f)) {
             String line;
             while ((line = r.readLine()) != null) {
                 String[] p = line.split(",");
@@ -91,8 +90,9 @@ public class BatchTally {
     }
 
     static BufferedReader openLog(Path f) throws IOException {
+        Reader raw = new InputStreamReader(Files.newInputStream(f), java.nio.charset.StandardCharsets.UTF_8);
         READERS_OPENED.incrementAndGet();
-        return new BufferedReader(new FileReader(f.toFile())) {
+        return new BufferedReader(raw) {
             @Override public void close() throws IOException {
                 READERS_CLOSED.incrementAndGet();
                 super.close();
