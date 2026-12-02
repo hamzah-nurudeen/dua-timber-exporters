@@ -11,6 +11,9 @@ import java.util.Objects;
  */
 public sealed interface Consignment permits Consignment.Domestic, Consignment.Export {
 
+    String DOMESTIC_CODE = "DOMESTIC";
+    String EXPORT_CODE = "EXPORT";
+
     String vessel();
     String containerId();
     long weightKg();

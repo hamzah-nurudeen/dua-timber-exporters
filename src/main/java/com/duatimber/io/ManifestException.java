@@ -10,6 +10,7 @@ public final class ManifestException extends Exception {
 
     private static final long serialVersionUID = 1L;
 
+    // Path is not Serializable, so mark transient to satisfy Exception's Serializable contract.
     private final transient Path file;
     private final int lineNumber;
 

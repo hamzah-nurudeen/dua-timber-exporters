@@ -1,20 +1,21 @@
 package com.duatimber.tally;
 
 import com.duatimber.io.ManifestException;
+import com.duatimber.io.ManifestFiles;
+import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
 
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.StringReader;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
-import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -51,6 +52,36 @@ class ManifestTallyTest {
         ), result.warnings());
         assertEquals(2, opened.get());
         assertEquals(2, closed.get());
+    }
+
+    @Test
+    void rejectsNonPositiveThreadCount() {
+        ManifestTally tally = new ManifestTally(p -> new BufferedReader(new StringReader("")));
+
+        assertThrows(IllegalArgumentException.class,
+                () -> tally.tally(List.of(), 0, Duration.ofSeconds(5)));
+        assertThrows(IllegalArgumentException.class,
+                () -> tally.tally(List.of(), -2, Duration.ofSeconds(5)));
+    }
+
+    @Test
+    void handlesEmptyFileListAndEmptyManifestFile() throws Exception {
+        AtomicInteger opened = new AtomicInteger();
+        AtomicInteger closed = new AtomicInteger();
+        ManifestTally tally = new ManifestTally(p -> countingReader("", opened, closed));
+
+        TallyResult emptyListResult = tally.tally(List.of(), 2, Duration.ofSeconds(5));
+        assertEquals(0L, emptyListResult.grandTotal());
+        assertTrue(emptyListResult.vesselTotals().isEmpty());
+        assertEquals(0L, emptyListResult.overweightContainers());
+        assertTrue(emptyListResult.warnings().isEmpty());
+
+        TallyResult emptyFileResult = tally.tally(
+                List.of(Path.of("VESSEL_EMPTY_manifest.log")), 2, Duration.ofSeconds(5));
+        assertEquals(0L, emptyFileResult.grandTotal());
+        assertTrue(emptyFileResult.vesselTotals().isEmpty());
+        assertEquals(1, opened.get());
+        assertEquals(1, closed.get());
     }
 
     @Test
@@ -108,41 +139,65 @@ class ManifestTallyTest {
     }
 
     @Test
-    void matchesExpectedTotalsAcrossAllRealSampleManifests() throws Exception {
+    void restoresInterruptStatusAndCleansUpWhenInterrupted() throws Exception {
+        CountDownLatch workerStarted = new CountDownLatch(1);
+        Path slow = Path.of("VESSEL_BLOCKED_manifest.log");
+        ManifestTally tally = new ManifestTally(p -> {
+            workerStarted.countDown();
+            try {
+                Thread.sleep(5_000);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+            return new BufferedReader(new StringReader("VESSEL_BLOCKED,DUA001-01,EXPORT,20000\n"));
+        });
+
+        Thread caller = Thread.currentThread();
+        Thread interrupter = new Thread(() -> {
+            try {
+                if (workerStarted.await(5, TimeUnit.SECONDS)) {
+                    caller.interrupt();
+                }
+            } catch (InterruptedException ignored) {
+                Thread.currentThread().interrupt();
+            }
+        });
+        interrupter.start();
+
+        try {
+            assertThrows(InterruptedException.class,
+                    () -> tally.tally(List.of(slow), 1, Duration.ofSeconds(10)));
+            assertTrue(Thread.currentThread().isInterrupted(),
+                    "interrupt status must be preserved after catching InterruptedException");
+        } finally {
+            Thread.interrupted(); // clear flag for JUnit runner thread
+            interrupter.join(5_000);
+        }
+    }
+
+    @Test
+    void matchesExpectedTotalsAcrossAllRealSampleManifestsWhenPresent() throws Exception {
         Path dataDir = Path.of("data");
-        String[] expected = Files.readString(dataDir.resolve("EXPECTED.txt")).trim().split(",");
+        Path expectedFile = dataDir.resolve("EXPECTED.txt");
+        Assumptions.assumeTrue(Files.isRegularFile(expectedFile),
+                "Skipping real-dataset check: data/EXPECTED.txt not found in working directory");
+
+        String[] expected = Files.readString(expectedFile, StandardCharsets.UTF_8).trim().split(",");
         long expGrand = Long.parseLong(expected[0]);
         long expOverweight = Long.parseLong(expected[1]);
         int expWarnings = Integer.parseInt(expected[2]);
 
-        List<Path> files = new ArrayList<>();
-        try (DirectoryStream<Path> ds = Files.newDirectoryStream(dataDir, "*.log")) {
-            for (Path p : ds) files.add(p);
-        }
-        files.sort(Comparator.naturalOrder());
+        List<Path> files = ManifestFiles.listManifests(dataDir);
+        ManifestFiles.CountingReaderOpener opener = new ManifestFiles.CountingReaderOpener();
 
-        AtomicInteger opened = new AtomicInteger();
-        AtomicInteger closed = new AtomicInteger();
-        ManifestTally tally = new ManifestTally(p -> {
-            BufferedReader delegate = Files.newBufferedReader(p, StandardCharsets.UTF_8);
-            opened.incrementAndGet();
-            return new BufferedReader(delegate) {
-                @Override
-                public void close() throws IOException {
-                    closed.incrementAndGet();
-                    super.close();
-                }
-            };
-        });
-
-        TallyResult result = tally.tally(files, 16, Duration.ofMinutes(1));
+        TallyResult result = new ManifestTally(opener).tally(files, 16, Duration.ofMinutes(1));
 
         assertEquals(files.size(), result.vesselTotals().size());
         assertEquals(expGrand, result.grandTotal());
         assertEquals(expOverweight, result.overweightContainers());
         assertEquals(expWarnings, result.warnings().size());
-        assertEquals(files.size(), opened.get());
-        assertEquals(files.size(), closed.get());
+        assertEquals(files.size(), opener.opened());
+        assertEquals(files.size(), opener.closed());
     }
 
     private static BufferedReader countingReader(String text, AtomicInteger opened, AtomicInteger closed) {

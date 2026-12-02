@@ -42,8 +42,8 @@ public final class ManifestParser {
         }
 
         return switch (type) {
-            case "DOMESTIC" -> new Consignment.Domestic(vessel, containerId, weightKg);
-            case "EXPORT" -> new Consignment.Export(vessel, containerId, weightKg);
+            case Consignment.DOMESTIC_CODE -> new Consignment.Domestic(vessel, containerId, weightKg);
+            case Consignment.EXPORT_CODE -> new Consignment.Export(vessel, containerId, weightKg);
             default -> throw new ManifestException(file, lineNumber,
                     "unknown consignment type '" + type + "'");
         };

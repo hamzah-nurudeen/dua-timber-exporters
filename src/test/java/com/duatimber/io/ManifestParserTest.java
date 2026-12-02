@@ -11,7 +11,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class ManifestParserTest {
 
-    private static final Path SAMPLE_FILE = Path.of("data/VESSEL_002_manifest.log");
+    private static final Path SAMPLE_FILE = Path.of("VESSEL_002_manifest.log");
 
     @Test
     void parsesValidDomesticAndExportLines() throws ManifestException {

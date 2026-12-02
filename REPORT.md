@@ -242,26 +242,26 @@ before moving on, followed by a JUnit 5 test suite and the improvement beyond th
 
 | Defect | Root cause | Fix applied | Right tool for the job | Where |
 |---|---|---|---|---|
-| **D5** Handle leak | Reader opened and never closed | `try (BufferedReader reader = readerOpener.open(file))` plus NIO.2 `Files.newInputStream` with explicit `StandardCharsets.UTF_8`; `READERS_OPENED` incremented only after open succeeds | Try-with-resources + NIO.2 | `ManifestTally.java`, `BatchTally.java` (`db84dc4`, `76a1fc5`) |
+| **D5** Handle leak | Reader opened and never closed | `try (BufferedReader reader = readerOpener.open(file))` plus NIO.2 `Files.newInputStream` with explicit `StandardCharsets.UTF_8`; reader count incremented only after open succeeds | Try-with-resources + NIO.2 | `ManifestTally.java`, `ManifestFiles.java` (`db84dc4`, `76a1fc5`) |
 | **D1** Warnings list race | Shared `ArrayList` + O(n) check-then-act scan | Removed shared list; each worker appends to a private local `ArrayList`, returned inside an immutable `ManifestResult`; single-threaded merge deduplicates in O(1) with `LinkedHashSet` | Thread confinement + immutable records + `LinkedHashSet` | `ManifestResult.java`, `TallyResult.java`, `ManifestTally.java` (`8679ac8`) |
 | **D3** Overweight counter race | Shared non-atomic `long` increment | Removed shared counter; each worker counts locally and the merge sums | Thread confinement | `ManifestResult.java`, `TallyResult.java`, `ManifestTally.java` (`8679ac8`) |
 | **D4** Totals map corruption | Shared `HashMap` written concurrently during resizes | Removed shared map; each worker populates a private `HashMap`, copied via `Map.copyOf`; merge combines them with `totals.merge(vessel, kg, Long::sum)` on the main thread | Thread confinement + immutable `Map.copyOf` | `ManifestResult.java`, `TallyResult.java`, `ManifestTally.java` (`8679ac8`) |
 | **D2** Swallowed worker failures | `pool.execute(...)` discards worker exceptions | Switched to `pool.submit(...)` returning `Future<ManifestResult>`; `future.get(...)` re-throws `ExecutionException`'s cause on the main thread, aborting the run cleanly; `finally` calls `pool.shutdownNow()` and awaits worker cleanup | `ExecutorService.submit` + `Future.get` | `ManifestTally.java` (`8679ac8`, `0305661`) |
 | **D8** Ignored timeout | Return value of `awaitTermination` discarded | Single overall deadline (`System.nanoTime() + timeout.toNanos()`); each `future.get(remaining, NANOSECONDS)` throws `TimeoutException` if exceeded | Explicit deadline + timed `Future.get` | `ManifestTally.java` (`8679ac8`, `76a1fc5`) |
-| **D6** Skipped manifests on I/O error | `catch (IOException)` printed one line and returned | Removed swallowing `catch`; `IOException` and `ManifestException` propagate out of `tally()`; `run` prints `Tally aborted: ... No totals reported.` to `stderr`, prints nothing to `stdout`, and exits with code `1` | Strict error propagation + fail-loud CLI | `ManifestTally.java`, `BatchTally.java` (`76a1fc5`) |
+| **D6** Skipped manifests on I/O error | `catch (IOException)` printed one line and returned | Removed swallowing `catch`; `IOException` and `ManifestException` propagate out of `tally()`; `TallyRunner` prints `Tally aborted: ... No totals reported.` to `stderr`, prints nothing to `stdout`, and returns exit code `1` | Strict error propagation + fail-loud CLI | `ManifestTally.java`, `TallyRunner.java`, `BatchTally.java` (`76a1fc5`) |
 | **D7** Unknown type silently ignored | `if DOMESTIC ... else if EXPORT ...` with no `else` and duplicated logic | Introduced `sealed interface Consignment permits Domestic, Export`, exhaustive `switch` expressions (no `default`) in `WeightRules`, and strict `ManifestParser` that rejects unknown types or malformed rows with file name and 1-based line number | Sealed interfaces, records, exhaustive pattern matching | `Consignment.java`, `WeightRules.java`, `ManifestParser.java`, `ManifestException.java` (`76a1fc5`) |
 | **L18** "`final` means safe" | Mistook fixed reference for immutability | All cross-thread data objects (`Consignment`, `ManifestResult`, `TallyResult`) are `record`s that defensively copy collections via `Map.copyOf` / `List.copyOf` | True immutability | `Consignment.java`, `ManifestResult.java`, `TallyResult.java` |
 
 ### Stress-harness integrity note
 
 The provided stress checks (comparing grand total, overweight container count, distinct flag count,
-and readers opened vs closed against `data/EXPECTED.txt`) were kept intact. Two minimal updates
-were required in `BatchTally.stress(...)`:
+and readers opened vs closed against `data/EXPECTED.txt`) were kept intact (extracted into
+`StressHarness`). Two minimal updates were required:
 1. Reading the three metrics from the returned immutable `TallyResult` instead of the removed
    mutable fields.
 2. Catching exceptions thrown out of `tally()` and counting them as crashed/wrong runs. Because
    `submit()`/`Future.get()` now surfaces worker exceptions to the caller instead of letting them
-   escape to the default uncaught-exception handler, leaving `stress()` unchanged would have
+   escape to the default uncaught-exception handler, leaving the harness unchanged would have
    falsely reported "0 crashes" if a worker ever threw. Catching them keeps the harness honest.
 
 ---
@@ -321,11 +321,15 @@ Across **3,600 post-fix stress runs** (540,000 manifest file reads) spanning 1 t
   - Unknown type (`TRANSHIPMENT`) → exit `1`, empty `stdout`, `stderr`: `Tally aborted: VESSEL_002_manifest.log line 61: unknown consignment type 'TRANSHIPMENT'. No totals reported.`
   - Malformed weight (`twenty_thousand`) → exit `1`, empty `stdout`, `stderr` names file and line 1.
   - Missing directory and unreadable manifest inside a worker → exit `1`, empty `stdout`, clear error on `stderr`.
-- **JUnit 5 test suite** (`mvn test`, **26 / 26 passing**): closes the sample-data gap identified in
+- **JUnit 5 test suite** (`mvn test`, **35 / 35 passing**): closes the sample-data gap identified in
   §1.3 by explicitly testing domestic containers at `28,000 kg` (legal) and `28,001 kg` (overweight),
   export boundaries (`26,000` vs `26,001`), malformed rows, record immutability/defensive copying,
-  reader closure on parse failure, `IOException` propagation, timeout enforcement, and atomic report
-  writing.
+  reader closure on parse failure, `IOException` propagation, timeout enforcement, thread
+  interruption, non-positive thread rejection, empty manifests/directories, CLI option validation,
+  and atomic report writing. (The one-off `tools/CrashProbe.java` script that inspected the broken
+  starter's mutable fields was removed once those fields were eliminated so every `.java` file in
+  the repository compiles cleanly; its output stays in `evidence/before/crash_probe.txt` and its
+  source remains in commit `7b1e0bc`.)
 
 ---
 
@@ -356,14 +360,15 @@ per-file summaries, making confinement the cleanest fit.
 The brief warns that next quarter a second port will introduce a third consignment type,
 **transhipment loads**, with its own weight rules, and nothing must be silently missed.
 
-The codebase is structured around three layers (`com.duatimber.domain`, `com.duatimber.io`,
-`com.duatimber.tally`):
+The codebase is structured around clean package boundaries (`com.duatimber.domain`,
+`com.duatimber.io`, `com.duatimber.tally`):
 
 1. **Closed domain model (`Consignment`)**: `public sealed interface Consignment permits Domestic, Export`
-   with immutable `record` subtypes. Unlike a regular `interface` (which is open, forcing `switch`
-   to require a `default` branch), a `sealed interface` tells the Java compiler the exact, complete
-   set of permitted types. Unlike a plain `enum` tag, each `record` subtype can also carry
-   type-specific fields next quarter (e.g. a relay port or customs code for `Transhipment`).
+   with immutable `record` subtypes and shared type-code constants (`DOMESTIC_CODE`, `EXPORT_CODE`).
+   Unlike a regular `interface` (which is open, forcing `switch` to require a `default` branch), a
+   `sealed interface` tells the Java compiler the exact, complete set of permitted types. Unlike a
+   plain `enum` tag, each `record` subtype can also carry type-specific fields next quarter (e.g. a
+   relay port or customs code for `Transhipment`).
 2. **Exhaustive rules (`WeightRules`)**: `legalLimitKg(Consignment)` and `typeLabel(Consignment)`
    are **exhaustive `switch` expressions with no `default` branch**. When a developer adds
    `record Transhipment(...)` to `Consignment`'s `permits` clause, **compilation fails immediately**
@@ -375,17 +380,20 @@ The codebase is structured around three layers (`com.duatimber.domain`, `com.dua
    `ManifestTally` operates purely on `Consignment` and `WeightRules` — there are **no per-type
    branches** in the tallying or concurrency code, so adding a third type cannot reintroduce a race
    or be forgotten during totalling.
-4. **Loud failure at the text boundary (`ManifestParser`)**: the compiler cannot check raw CSV
-   strings, so `ManifestParser` is the single place that maps strings to `Consignment` subtypes.
-   If `TRANSHIPMENT` appears in a manifest before the parser mapping is added (or if a typo like
-   `"Export"` appears), it throws `ManifestException` with the exact file name and line number
-   instead of silently dropping the record.
+4. **Honest limit at the text boundary (`ManifestParser`)**: `ManifestParser` switches on a raw
+   `String`, which is an open type, so its `switch` must have a `default ->` branch. That means the
+   **compiler does not catch** a forgotten `case "TRANSHIPMENT"` in `ManifestParser` the way it
+   catches `WeightRules`. Instead, that single boundary is protected by **failing loudly at
+   runtime**: the `default` branch throws `ManifestException` with the exact file name, 1-based line
+   number, and unknown value, aborting the run with exit code `1` rather than silently dropping the
+   record as the original `if/else if` did.
 
 ### 4.3 Fail loudly vs partial report on error
 
 When a manifest cannot be read (`IOException`), contains a malformed line or unknown type
-(`ManifestException`), or exceeds the deadline (`TimeoutException`), `BatchTally run` prints a
-specific diagnostic to `stderr`, prints **no totals** to `stdout`, and exits with status `1`.
+(`ManifestException`), or exceeds the deadline (`TimeoutException`), `TallyRunner` prints a
+specific diagnostic to `stderr`, prints **no totals** to `stdout`, and returns exit code `1`
+(which `BatchTally.main` passes to `System.exit`).
 
 - **Why not skip the bad manifest and print a partial total?** A normal-looking total that quietly
   omits one vessel is the exact failure mode that made Dua Timber's clerks stop trusting the tool.
@@ -397,16 +405,22 @@ specific diagnostic to `stderr`, prints **no totals** to `stdout`, and exits wit
 
 ### 4.4 Package layout and testability without mocking frameworks
 
-Related classes are grouped into `com.duatimber.domain`, `com.duatimber.io`, and
-`com.duatimber.tally`, while `BatchTally` remains in the default package as a thin CLI and
-stress-harness entry point so the existing `java -cp target/classes BatchTally run|stress` commands
-stay backwards-compatible.
+Responsibilities are split into focused packages:
+- `com.duatimber.domain` (`Consignment`, `WeightRules`)
+- `com.duatimber.io` (`ManifestParser`, `ManifestException`, `ManifestFiles`, `OverweightReportWriter`)
+- `com.duatimber.tally` (`ManifestResult`, `TallyResult`, `ManifestTally`)
+- `com.duatimber.cli` (`TallyRunner`, returning an exit code with no `System.exit` calls)
+- `com.duatimber.tools` (`StressHarness` with instance-scoped `CountingReaderOpener` — zero static
+  counters — and `SampleDataGenerator`)
+- `BatchTally` remains in the default package as a thin entry point so both
+  `java -jar target/dua-timber-exporters.jar ...` and `java -cp target/classes BatchTally ...`
+  remain compatible.
 
 `ManifestTally` accepts a `@FunctionalInterface` (`ReaderOpener`) rather than hard-coding
-`Files.newBufferedReader`. In production `BatchTally::openLog` supplies the instrumented UTF-8
-reader; in JUnit 5 tests lambdas inject in-memory manifests, simulated `IOException`s, slow readers
-(for timeout testing), and open/close counters — giving full unit coverage without Mockito or any
-runtime dependencies.
+`Files.newBufferedReader`. Production runs pass `ManifestFiles::openUtf8Reader`; `StressHarness`
+passes a per-run `CountingReaderOpener`; JUnit 5 tests inject lambdas for in-memory manifests,
+simulated `IOException`s, slow readers, and open/close counters — giving full unit coverage
+without Mockito or any runtime dependencies.
 
 ---
 
