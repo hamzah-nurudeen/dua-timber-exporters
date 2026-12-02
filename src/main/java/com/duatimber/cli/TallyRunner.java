@@ -100,13 +100,35 @@ public final class TallyRunner {
             }
             return 0;
         } catch (ManifestException | IOException | TimeoutException e) {
-            err.println("Tally aborted: " + e.getMessage() + ". No totals reported.");
+            err.println("Tally aborted: " + describeError(e) + ". No totals reported.");
             return 1;
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             err.println("Tally aborted: interrupted while processing manifests. No totals reported.");
             return 1;
         }
+    }
+
+    private static String describeError(Throwable error) {
+        StringBuilder sb = new StringBuilder();
+        if (error instanceof ManifestException) {
+            sb.append(error.getMessage());
+        } else {
+            sb.append(error.getClass().getSimpleName());
+            if (error.getMessage() != null && !error.getMessage().isBlank()) {
+                sb.append(": ").append(error.getMessage());
+            }
+        }
+        Throwable cause = error.getCause();
+        while (cause != null) {
+            sb.append(" (caused by ").append(cause.getClass().getSimpleName());
+            if (cause.getMessage() != null && !cause.getMessage().isBlank()) {
+                sb.append(": ").append(cause.getMessage());
+            }
+            sb.append(')');
+            cause = cause.getCause();
+        }
+        return sb.toString();
     }
 
     private static String requireOptionValue(String[] args, int index, String flag) {

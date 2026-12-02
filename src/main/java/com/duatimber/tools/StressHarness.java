@@ -41,14 +41,15 @@ public final class StressHarness {
         }
 
         try {
-            return execute(dataDir, runs, threads, out);
+            return execute(dataDir, runs, threads, out, err);
         } catch (IOException e) {
-            err.println("Stress harness failed: " + e.getMessage());
+            err.println("Stress harness failed: " + e.getClass().getSimpleName() + ": " + e.getMessage());
             return 1;
         }
     }
 
-    public static int execute(Path dataDir, int runs, int threads, PrintStream out) throws IOException {
+    public static int execute(Path dataDir, int runs, int threads, PrintStream out, PrintStream err)
+            throws IOException {
         String[] expected = Files.readString(dataDir.resolve("EXPECTED.txt"), StandardCharsets.UTF_8)
                 .trim().split(",");
         long expGrand = Long.parseLong(expected[0]);
@@ -61,7 +62,10 @@ public final class StressHarness {
 
         AtomicInteger uncaughtWorkerFailures = new AtomicInteger();
         Thread.UncaughtExceptionHandler previousHandler = Thread.getDefaultUncaughtExceptionHandler();
-        Thread.setDefaultUncaughtExceptionHandler((t, ex) -> uncaughtWorkerFailures.incrementAndGet());
+        Thread.setDefaultUncaughtExceptionHandler((t, ex) -> {
+            uncaughtWorkerFailures.incrementAndGet();
+            err.println("Uncaught worker exception on " + t.getName() + ": " + ex);
+        });
 
         int wrong = 0;
         int crashedRuns = 0;
