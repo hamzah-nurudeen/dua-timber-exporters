@@ -30,6 +30,8 @@ import java.util.concurrent.TimeoutException;
  */
 public final class ManifestTally {
 
+    private static final Duration SHUTDOWN_CLEANUP_TIMEOUT = Duration.ofSeconds(5);
+
     @FunctionalInterface
     public interface ReaderOpener {
         BufferedReader open(Path file) throws IOException;
@@ -48,8 +50,14 @@ public final class ManifestTally {
         }
         Objects.requireNonNull(files, "files");
         Objects.requireNonNull(timeout, "timeout");
+        if (timeout.isNegative() || timeout.isZero()) {
+            throw new IllegalArgumentException("timeout must be positive, got " + timeout);
+        }
 
+        long timeoutNanos = toClampedNanos(timeout);
+        long startNanos = System.nanoTime();
         ExecutorService pool = Executors.newFixedThreadPool(threads);
+        boolean completed = false;
         try {
             List<Future<ManifestResult>> futures = new ArrayList<>(files.size());
             for (Path file : files) {
@@ -57,15 +65,15 @@ public final class ManifestTally {
             }
             pool.shutdown();
 
-            long deadlineNanos = System.nanoTime() + timeout.toNanos();
             List<ManifestResult> partials = new ArrayList<>(futures.size());
             for (Future<ManifestResult> future : futures) {
-                long remaining = deadlineNanos - System.nanoTime();
-                if (remaining <= 0) {
+                long elapsedNanos = System.nanoTime() - startNanos;
+                long remainingNanos = timeoutNanos - elapsedNanos;
+                if (remainingNanos <= 0) {
                     throw new TimeoutException("Manifest tally timed out after " + timeout);
                 }
                 try {
-                    partials.add(future.get(remaining, TimeUnit.NANOSECONDS));
+                    partials.add(future.get(remainingNanos, TimeUnit.NANOSECONDS));
                 } catch (ExecutionException e) {
                     rethrowCause(e.getCause());
                 } catch (InterruptedException e) {
@@ -73,19 +81,13 @@ public final class ManifestTally {
                     throw e;
                 }
             }
+            completed = true;
             return TallyResult.merge(partials);
         } finally {
-            pool.shutdownNow();
-            boolean interrupted = Thread.interrupted();
-            try {
-                pool.awaitTermination(5, TimeUnit.SECONDS);
-            } catch (InterruptedException e) {
-                interrupted = true;
-            } finally {
-                if (interrupted) {
-                    Thread.currentThread().interrupt();
-                }
+            if (!completed) {
+                pool.shutdownNow();
             }
+            awaitCleanup(pool);
         }
     }
 
@@ -110,11 +112,43 @@ public final class ManifestTally {
         return new ManifestResult(localTotals, localOverweight, localWarnings);
     }
 
+    private static long toClampedNanos(Duration duration) {
+        try {
+            return duration.toNanos();
+        } catch (ArithmeticException overflow) {
+            return Long.MAX_VALUE;
+        }
+    }
+
+    private static void awaitCleanup(ExecutorService pool) {
+        if (pool.isTerminated()) {
+            return;
+        }
+        boolean interrupted = Thread.interrupted();
+        try {
+            pool.awaitTermination(SHUTDOWN_CLEANUP_TIMEOUT.toMillis(), TimeUnit.MILLISECONDS);
+        } catch (InterruptedException e) {
+            interrupted = true;
+        } finally {
+            if (interrupted) {
+                Thread.currentThread().interrupt();
+            }
+        }
+    }
+
     private static void rethrowCause(Throwable cause) throws IOException, ManifestException {
-        if (cause instanceof IOException io) throw io;
-        if (cause instanceof ManifestException me) throw me;
-        if (cause instanceof RuntimeException re) throw re;
-        if (cause instanceof Error err) throw err;
+        if (cause instanceof IOException io) {
+            throw io;
+        }
+        if (cause instanceof ManifestException me) {
+            throw me;
+        }
+        if (cause instanceof RuntimeException re) {
+            throw re;
+        }
+        if (cause instanceof Error err) {
+            throw err;
+        }
         throw new RuntimeException("Unexpected worker failure", cause);
     }
 }

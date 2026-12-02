@@ -13,7 +13,8 @@ public final class ManifestParser {
     private ManifestParser() {}
 
     public static Consignment parseLine(Path file, int lineNumber, String line) throws ManifestException {
-        String[] parts = line.split(",", -1);
+        String sanitized = line.endsWith("\r") ? line.substring(0, line.length() - 1) : line;
+        String[] parts = sanitized.split(",", -1);
         if (parts.length != 4) {
             throw new ManifestException(file, lineNumber,
                     "expected 4 comma-separated fields but found " + parts.length);
