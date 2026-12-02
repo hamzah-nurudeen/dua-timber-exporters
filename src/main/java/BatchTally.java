@@ -1,4 +1,5 @@
 import com.duatimber.io.ManifestException;
+import com.duatimber.io.OverweightReportWriter;
 import com.duatimber.tally.ManifestTally;
 import com.duatimber.tally.TallyResult;
 
@@ -32,8 +33,21 @@ public class BatchTally {
             case "stress" -> stress(args.length > 1 ? Integer.parseInt(args[1]) : 200,
                                     args.length > 2 ? Integer.parseInt(args[2]) : 16);
             default -> {
-                Path dir = args.length > 1 ? Paths.get(args[1]) : DATA;
-                new BatchTally().runOnce(dir);
+                Path dir = DATA;
+                Path reportPath = null;
+                int start = cmd.equals("run") ? 1 : 0;
+                for (int i = start; i < args.length; i++) {
+                    if (args[i].equals("--report")) {
+                        if (i + 1 >= args.length) {
+                            System.err.println("Usage error: --report requires a file path.");
+                            System.exit(1);
+                        }
+                        reportPath = Paths.get(args[++i]);
+                    } else {
+                        dir = Paths.get(args[i]);
+                    }
+                }
+                new BatchTally().runOnce(dir, reportPath);
             }
         }
     }
@@ -48,12 +62,19 @@ public class BatchTally {
         return new ManifestTally(BatchTally::openLog).tally(files, threads, TALLY_TIMEOUT);
     }
 
-    void runOnce(Path dataDir) {
+    void runOnce(Path dataDir, Path reportPath) {
         try {
             TallyResult result = tally(dataDir, 8);
+            if (reportPath != null) {
+                OverweightReportWriter.write(reportPath, result);
+            }
             System.out.println(result.vesselTotals().size() + " vessels loaded, " + result.grandTotal() + " kg in total.");
             System.out.println(result.overweightContainers() + " containers over their legal limit, for example:");
             result.warnings().stream().limit(5).forEach(w -> System.out.println("  " + w));
+            if (reportPath != null) {
+                System.err.println("Complete overweight report written to " + reportPath
+                        + " (" + result.warnings().size() + " flags).");
+            }
         } catch (ManifestException | IOException | TimeoutException e) {
             System.err.println("Tally aborted: " + e.getMessage() + ". No totals reported.");
             System.exit(1);

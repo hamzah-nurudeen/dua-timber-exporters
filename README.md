@@ -21,6 +21,12 @@ javac -d target/classes -sourcepath src/main/java src/main/java/BatchTally.java
 # run the job once and print the vessel totals and overweight flags
 java -cp target/classes BatchTally run
 
+# run the job and export ALL overweight flags (not just the 5 examples) to a file
+java -cp target/classes BatchTally run --report target/overweight-report.txt
+
+# run the JUnit 5 test suite
+mvn test
+
 # reproduce the failures: runs the job many times and compares each result
 # with the known correct answer (default 200 runs on 16 threads)
 java -cp target/classes BatchTally stress

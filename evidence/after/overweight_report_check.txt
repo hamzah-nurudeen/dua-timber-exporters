@@ -1,0 +1,22 @@
+# Improvement verification: --report <path> (complete overweight report export)
+Stdout identical with and without --report: True
+Exported overweight flag count: 251 (expected 251)
+Failed run exit code: 1 | partial report file created: False
+Failed run stderr: Tally aborted: VESSEL_001_manifest.log line 1: unknown consignment type 'TRANSHIPMENT'. No totals reported.
+
+--- Sample head of exported report ---
+Dua Timber Exporters - Complete Overweight Container Report
+Vessels loaded: 150
+Total weight: 191802923 kg
+Overweight containers: 251
+Distinct overweight flags: 251
+
+Overweight: DUA001-23 on VESSEL_001, 26334 kg (export limit 26000)
+Overweight: DUA001-27 on VESSEL_001, 26156 kg (export limit 26000)
+Overweight: DUA002-21 on VESSEL_002, 26596 kg (export limit 26000)
+Overweight: DUA002-47 on VESSEL_002, 26148 kg (export limit 26000)
+...
+--- Sample tail of exported report ---
+Overweight: DUA146-22 on VESSEL_146, 26336 kg (export limit 26000)
+Overweight: DUA149-13 on VESSEL_149, 26453 kg (export limit 26000)
+Overweight: DUA149-24 on VESSEL_149, 26123 kg (export limit 26000)
