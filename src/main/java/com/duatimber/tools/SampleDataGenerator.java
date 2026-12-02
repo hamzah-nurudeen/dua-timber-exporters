@@ -22,7 +22,8 @@ public final class SampleDataGenerator {
     public static final int DEFAULT_RECORDS_PER_FILE = 60;
     private static final long RANDOM_SEED = 42L;
     private static final int MIN_WEIGHT_KG = 16_000;
-    private static final int WEIGHT_SPAN_KG = 10_600;
+    // Exclusive upper bound for Random.nextInt: generates weights in [16_000, 26_599] kg.
+    private static final int WEIGHT_EXCLUSIVE_BOUND_KG = 10_600;
 
     private SampleDataGenerator() {}
 
@@ -45,7 +46,7 @@ public final class SampleDataGenerator {
             for (int j = 0; j < DEFAULT_RECORDS_PER_FILE; j++) {
                 String container = String.format("DUA%03d-%02d", i + 1, j + 1);
                 boolean export = rnd.nextBoolean();
-                long kg = MIN_WEIGHT_KG + rnd.nextInt(WEIGHT_SPAN_KG);
+                long kg = MIN_WEIGHT_KG + rnd.nextInt(WEIGHT_EXCLUSIVE_BOUND_KG);
                 String typeCode = export ? Consignment.EXPORT_CODE : Consignment.DOMESTIC_CODE;
                 Consignment consignment = export
                         ? new Consignment.Export(vessel, container, kg)

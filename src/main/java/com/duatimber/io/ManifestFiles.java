@@ -51,13 +51,7 @@ public final class ManifestFiles {
         public BufferedReader open(Path file) throws IOException {
             Reader raw = new InputStreamReader(Files.newInputStream(file), StandardCharsets.UTF_8);
             opened.incrementAndGet();
-            return new BufferedReader(raw) {
-                @Override
-                public void close() throws IOException {
-                    closed.incrementAndGet();
-                    super.close();
-                }
-            };
+            return new TrackedBufferedReader(raw, closed);
         }
 
         public int opened() {
@@ -66,6 +60,22 @@ public final class ManifestFiles {
 
         public int closed() {
             return closed.get();
+        }
+    }
+
+    private static final class TrackedBufferedReader extends BufferedReader {
+
+        private final AtomicInteger closedCounter;
+
+        private TrackedBufferedReader(Reader in, AtomicInteger closedCounter) {
+            super(in);
+            this.closedCounter = closedCounter;
+        }
+
+        @Override
+        public void close() throws IOException {
+            closedCounter.incrementAndGet();
+            super.close();
         }
     }
 }
