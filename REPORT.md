@@ -321,7 +321,7 @@ Across **3,600 post-fix stress runs** (540,000 manifest file reads) spanning 1 t
   - Unknown type (`TRANSHIPMENT`) → exit `1`, empty `stdout`, `stderr`: `Tally aborted: VESSEL_002_manifest.log line 61: unknown consignment type 'TRANSHIPMENT'. No totals reported.`
   - Malformed weight (`twenty_thousand`) → exit `1`, empty `stdout`, `stderr` names file and line 1.
   - Missing directory and unreadable manifest inside a worker → exit `1`, empty `stdout`, clear error on `stderr`.
-- **JUnit 5 test suite** (`mvn test`, **35 / 35 passing**): closes the sample-data gap identified in
+- **JUnit 5 test suite** (`mvn test`, **38 / 38 passing**): closes the sample-data gap identified in
   §1.3 by explicitly testing domestic containers at `28,000 kg` (legal) and `28,001 kg` (overweight),
   export boundaries (`26,000` vs `26,001`), malformed rows, record immutability/defensive copying,
   reader closure on parse failure, `IOException` propagation, timeout enforcement, thread

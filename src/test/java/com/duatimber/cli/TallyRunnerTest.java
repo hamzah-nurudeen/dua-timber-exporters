@@ -117,7 +117,37 @@ class TallyRunnerTest {
                 new String[]{"run", tempDir.toString()}, 1, printStream(out), printStream(err));
 
         assertEquals(0, code);
-        assertTrue(out.toString(StandardCharsets.UTF_8).contains("0 vessels loaded, 0 kg in total."));
+        String stdout = out.toString(StandardCharsets.UTF_8);
+        assertTrue(stdout.contains("0 vessels loaded, 0 kg in total."));
+        assertTrue(stdout.contains("0 containers over their legal limit, for example:"));
+        assertTrue(err.toString(StandardCharsets.UTF_8).isEmpty());
+    }
+
+    @Test
+    void reportsConcreteIoTypeAndCauseChainOnErrors(@TempDir Path tempDir) throws IOException {
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        ByteArrayOutputStream err = new ByteArrayOutputStream();
+
+        Path missingDir = tempDir.resolve("missing");
+        int missingCode = TallyRunner.run(
+                new String[]{"run", missingDir.toString()}, 1, printStream(out), printStream(err));
+        assertEquals(1, missingCode);
+        assertTrue(out.toString(StandardCharsets.UTF_8).isEmpty());
+        assertTrue(err.toString(StandardCharsets.UTF_8).contains("NoSuchFileException"));
+
+        Path badWeightDir = tempDir.resolve("bad-weight");
+        Files.createDirectories(badWeightDir);
+        Files.writeString(badWeightDir.resolve("VESSEL_001_manifest.log"),
+                "VESSEL_001,DUA001-01,EXPORT,not_a_number\n", StandardCharsets.UTF_8);
+
+        out.reset();
+        err.reset();
+        int parseCode = TallyRunner.run(
+                new String[]{"run", badWeightDir.toString()}, 1, printStream(out), printStream(err));
+        assertEquals(1, parseCode);
+        String stderr = err.toString(StandardCharsets.UTF_8);
+        assertTrue(stderr.contains("invalid weight 'not_a_number'"));
+        assertTrue(stderr.contains("caused by NumberFormatException"));
     }
 
     @Test

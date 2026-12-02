@@ -139,6 +139,16 @@ class ManifestTallyTest {
     }
 
     @Test
+    void handlesVeryLargeTimeoutWithoutOverflow() throws Exception {
+        Path f1 = Path.of("VESSEL_001_manifest.log");
+        ManifestTally tally = new ManifestTally(
+                p -> new BufferedReader(new StringReader("VESSEL_001,DUA001-01,EXPORT,20000\n")));
+
+        TallyResult result = tally.tally(List.of(f1), 1, Duration.ofDays(365_000));
+        assertEquals(20_000L, result.grandTotal());
+    }
+
+    @Test
     void restoresInterruptStatusAndCleansUpWhenInterrupted() throws Exception {
         CountDownLatch workerStarted = new CountDownLatch(1);
         Path slow = Path.of("VESSEL_BLOCKED_manifest.log");
